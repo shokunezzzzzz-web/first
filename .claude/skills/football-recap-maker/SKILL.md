@@ -30,7 +30,7 @@ Copy `examples/mci-hul-2026-12-19.json` and edit it. About 2 shots per line. Rul
 - `at: [line, fraction]` is the start; every other time inside a shot runs 0–1 over that shot.
 - Metres. The goal being attacked is at z=0, x from -3.66 to 3.66; the field runs toward +z; y is up.
 - `actors[].keys` = `[t,x,z]`; `ball` = `[t,x,y,z,arc]`; `cam` = `[t, x,y,z, lookX,lookY,lookZ, fov]`.
-- `acts` = `[name,start,seconds,hold]`: kick, pass, head, slide, diveL, diveR, joy, arms, despair, appeal.
+- `acts` = `[name,start,seconds,hold]`: kick, pass, head, slide, diveL, diveR, divehead, fall, joy, arms, despair, appeal.
 - `type: "board"` draws the same actors from above; `star:1` gives a portrait, `path:1` a trail.
 - Portrait framing is narrow: keep the subject within 2 m of the look line, camera 5–8 m away, nobody between.
 - Text sits at y 520 and captions at y 1330 (of 1920), so aim the camera a little above the head (lookY 1.75).
