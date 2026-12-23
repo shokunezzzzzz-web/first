@@ -36,33 +36,40 @@ Copy `examples/mci-hul-2026-12-19.json` and edit it. About 2 shots per line. Rul
 - Text sits at y 520 and captions at y 1330 (of 1920), so aim the camera a little above the head (lookY 1.75).
 - The board comes before a strike, 1–2 s. A penalty needs none.
 - Kits: use the colours worn that day. No club crests, league logos or sponsor names.
-- Keep the "ภาพจำลอง 3 มิติ" label: the scenes are reconstructions.
+- No "ภาพจำลอง 3 มิติ" text anywhere in the clip, cover or metadata: the user asked for it to go.
+
+**English version.** Set `"lang":"en"`, `"voice":9` (British male) and `"speed":1.15`; copy the shots and translate every
+`min`, `big.text` and `labels[].text` (see the `-en.json` examples). Chunks are 1–3 words; commas and full stops
+inside a chunk make the narrator pause and are not shown. Title, description and tags are in English too.
 
 ## 4. Build
 One-time setup in a scratch folder LIBS:
 ```bash
 npm init -y && npm i three@0.180.0 @fontsource/kanit@5.2.5
-pip install sherpa-onnx numpy soundfile
-curl -sL https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-mms-tha.tar.bz2 | tar xj
+pip install numpy soundfile sherpa-onnx==1.12.40   # 2.x cannot read names with the English voice
+R=https://github.com/k2-fsa/sherpa-onnx/releases/download
+curl -sL $R/tts-models/vits-mms-tha.tar.bz2 | tar xj            # Thai voice
+curl -sL $R/tts-models/kokoro-en-v0_19.tar.bz2 | tar xj         # English voice
+curl -sL $R/asr-models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8.tar.bz2 | tar xj   # English caption timing
 ```
 ```bash
-python3 scripts/voice.py CLIP.json LIBS/vits-mms-tha OUT          # voice.wav, timing.json
+python3 scripts/voice.py CLIP.json LIBS/vits-mms-tha OUT                       # Thai
+python3 scripts/voice.py CLIP.json LIBS/kokoro-en-v0_19 OUT --asr LIBS/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8  # English
 node scripts/render.js CLIP.json OUT/timing.json LIBS OUT/st --stills shots
-node scripts/render.js CLIP.json OUT/timing.json LIBS OUT/fr      # about 2 min for 37 s; run in background
-python3 scripts/mix.py OUT/fr/events.json OUT/voice.wav OUT       # full.wav, bed.wav
+node scripts/render.js CLIP.json OUT/timing.json LIBS OUT --cover "SECONDS|ONE POST|FROM A|COMEBACK!"
+bash scripts/build.sh CLIP.json LIBS OUT      # full.mp4, novoice.mp4, check.jpg; about 2.5 min, run in background
 ```
-Cover: `render.js … --cover "36.4|small line|big line"` writes cover.jpg (shot key `cover` = actor to glow).
-Then encode with ffmpeg (30 fps, crf 23, yuv420p, loudnorm I=-14). Look at every still before the full render:
-subject in frame, no one blocking, no text on a face, right score. Afterwards check duration, loudness and a contact
-sheet of the finished MP4.
+Cover: SECONDS must fall in the shot that has `cover: <actor id>`. Two or three very short lines, each fills the
+width; the last is yellow. Look at every still before the full render: subject in frame, no one blocking, no text on a
+face, right score. Look at check.jpg afterwards.
 
-**Voice.** The guide voice is Meta MMS Thai, licensed CC BY-NC: fine for a preview, not for a monetised channel.
+**Voice.** English is Kokoro (Apache 2.0): fine for monetised channels. The Thai guide voice is Meta MMS, licensed CC BY-NC: fine for a preview, not for a monetised channel.
 Say so. The user's own voice: one recording per line as `00.wav`, `01.wav`…, then `voice.py … --own DIR`,
 and re-render, because captions and cuts follow the voice. Music and effects are synthesised by `mix.py`.
 
 ## 5. Deliver
 Two MP4s (with guide voice; without voice), cover JPG, title under 70 characters, description, tags, and the
 sources used. Studio artifact `d5aa152a-f2ab-420d-998d-790bd199aae5`: upload the files with upload_asset (32 MiB each), then
-db_write `clips/<id>` with title, match, date, seconds, at (ISO), video, videoNoVoice, cover (asset ids), desc, tags,
+db_write `clips/<id>` with title, match, date, seconds, at (ISO), video, videoNoVoice, cover (asset ids), lang (ไทย / English), desc, tags,
 script, note, sources [{name,url}], posted:false. Orders arrive as a comment on it: write `orders/<id>` {text, status
-new|work|ask|done, reply, at} when work starts and ends, then reply in the thread. Say plainly what is reconstructed.
+new|work|ask|done, reply, at} when work starts and ends, then reply in the thread. Tell the user in chat what is reconstructed.
