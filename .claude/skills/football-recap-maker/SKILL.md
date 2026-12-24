@@ -42,6 +42,18 @@ Copy `examples/mci-hul-2026-12-19.json` and edit it. About 2 shots per line. Rul
 `min`, `big.text` and `labels[].text` (see the `-en.json` examples). Chunks are 1–3 words; commas and full stops
 inside a chunk make the narrator pause and are not shown. Title, description and tags are in English too.
 
+**Comedy ("troll") version.** The user likes this style: banter script, memes, effects, short real-footage inserts.
+Copy `examples/liv-tot-2026-12-19-troll-en.json`. Joke about the miss or the scoreline, never a player's looks, race,
+family or injuries. Facts stay facts: gags must be obviously absurd, with no made-up stats. End on a line that sets up line 0.
+- Shot extras: `fx: [{k, t (0-1), d (seconds), …}]`. Kinds: `strip` (white meme bar), `emoji`, `rain`, `circle` (red ring +
+  arrow, `id`), `shades` (`id`), `zoom`, `fry`, `bw` (rain + sad trombone), `dialog` (error box), `chat`. Each has a sound; `sfx` overrides
+  it (vine, sad, horn, error, ping, slide, scratch, boing, crickets, null). `time: [[u, sceneTime]…]` freezes or slows a scene;
+  actors take `head` (1.3–1.45) and `spin: [from,to,turns]`. `type:"space"` sends the ball into orbit.
+- Real footage: `type:"footage"`, `footage:{src, from, x (0-1 crop), speed, zoom}`; frames at 30 fps in `LIBS/footage/<src>/%04d.jpg`
+  (`ffmpeg -ss A -t D -i in.mp4 -vf fps=30,scale=-2:1440 -q:v 3`). About 6 inserts of 0.9–1.8 s, as fan reactions.
+  mixkit.co works from here: open the item page, use it **only** if it says "Stock Video Free License" (skip "Restricted License").
+  Match footage only when the user supplies a file they may use. Never let a stock clip pass as the real match.
+
 ## 4. Build
 One-time setup in a scratch folder LIBS:
 ```bash

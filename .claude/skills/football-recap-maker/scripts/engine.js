@@ -1,11 +1,12 @@
 import * as THREE from 'three';
+import*as FX from './fx.js';
 const W=1080,H=1920,S=window.RS||.75;
 const cl=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)),lerp=(a,b,t)=>a+(b-a)*t,ease=t=>t*t*(3-2*t),out=t=>1-(1-t)**3;
 const rnd=s=>{const x=Math.sin(s*127.1+311.7)*43758.5453;return x-Math.floor(x)};
 const seg=(k,t)=>{if(t<=k[0][0])return[k[0],k[0],0];for(let i=1;i<k.length;i++)if(t<=k[i][0])return[k[i-1],k[i],(t-k[i-1][0])/(k[i][0]-k[i-1][0]||1)];const l=k[k.length-1];return[l,l,0]};
 const at=(k,t,e)=>{const[a,b,u]=seg(k,t),v=e?ease(u):u;return a.slice(1).map((x,i)=>typeof x=='number'?lerp(x,b[i+1]??x,v):x)};
 const ballAt=(k,t)=>{const[a,b,u]=seg(k,t);const h=b[4]||0;return[lerp(a[1],b[1],u),lerp(a[2],b[2],u)+(a===b?0:h*4*u*(1-u)),lerp(a[3],b[3],u)]};
-let clip,tm,shots,R,scene,cam,ctx,cv,ball,players={},cards={},sun,crowd=[];
+let clip,tm,shots,R,scene,cam,ctx,cv,ball,players={},cards={},HP={},sun,crowd=[];
 const tex=(w,h,f)=>{const c=document.createElement('canvas');c.width=w;c.height=h;f(c.getContext('2d'),w,h);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;return t};
 const std=(color,o={})=>new THREE.MeshStandardMaterial({color,roughness:.75,...o});
 
@@ -75,7 +76,7 @@ function place(sh,u,T){
   let f=a.face!=null?a.face*Math.PI/180:null;if(f==null){if(sp>.6)f=Math.atan2(dx,dz);else{const b=ballAt(sh.ball||[[0,0,0,11]],u);f=Math.atan2(b[0]-p[0],b[2]-p[1])}}
   // distance travelled drives the stride, so feet do not skate
   let d=0,lp=a.keys[0];for(const k of a.keys){if(k[0]>=u)break;d+=Math.hypot(k[1]-lp[1],k[2]-lp[2]);lp=k}d+=Math.hypot(p[0]-lp[1],p[1]-lp[2]);
-  P.root.visible=true;P.root.position.set(p[0],0,p[1]);P.root.rotation.y=f;pose(P,sp,d*1.75+rnd(a.id.length)*6,act,au,T+a.id.length);P.root.updateMatrixWorld(true);pos[a.id]=P}
+  P.root.visible=true;P.root.position.set(p[0],0,p[1]);P.root.rotation.y=f+(a.spin&&u>a.spin[0]&&u<a.spin[1]?(u-a.spin[0])/(a.spin[1]-a.spin[0])*a.spin[2]*Math.PI*2:0);P.head.scale.setScalar(a.head||1);P.head.position.y=.68+((a.head||1)-1)*.12;pose(P,sp,d*1.75+rnd(a.id.length)*6,act,au,T+a.id.length);P.root.updateMatrixWorld(true);pos[a.id]=P}
  return pos}
 const pr=v=>{const p=v.clone().project(cam);return[(p.x+1)/2*W,(1-p.y)/2*H,p.z]};
 const txt=(s,x,y,f,fill,o={})=>{ctx.font=`800 ${f}px Kanit`;ctx.textAlign=o.al||'center';ctx.textBaseline='middle';ctx.lineJoin='round';if(o.st){ctx.lineWidth=o.sw||f*.2;ctx.strokeStyle=o.st;ctx.strokeText(s,x,y)}ctx.fillStyle=fill;ctx.fillText(s,x,y)};
@@ -87,6 +88,7 @@ function render3d(sh,u,T){
  const f=b||[c[3],0,c[5]];sun.target.position.set(f[0],0,f[2]);sun.position.set(f[0]-22,42,f[2]+26);
  R.setClearAlpha(1);scene.background=scene.userData.bg;R.shadowMap.enabled=true;R.render(scene,cam);ctx.drawImage(R.domElement,0,0,W,H);
  if(sh.line){const y=.02,q=[[-3.66,0],[3.66,0]].map(p=>pr(new THREE.Vector3(p[0],y,p[1]))),h=[[3.66,2.44],[-3.66,2.44]].map(p=>pr(new THREE.Vector3(p[0],p[1],0)));ctx.save();const a=cl((u-sh.line)*6);ctx.globalAlpha=.3*a;ctx.fillStyle='#ffe23d';ctx.beginPath();[...q,...h].forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));ctx.fill();ctx.globalAlpha=a;ctx.strokeStyle='#ffe23d';ctx.lineWidth=7;ctx.beginPath();ctx.moveTo(q[0][0],q[0][1]);ctx.lineTo(q[1][0],q[1][1]);ctx.stroke();ctx.restore()}
+ HP={};for(const id in pos){const v=new THREE.Vector3();pos[id].head.getWorldPosition(v);v.y+=.02*(pos[id].a.head||1);const c1=pr(v);v.y+=.14*(pos[id].a.head||1);const c2=pr(v);HP[id]=[c1[0],c1[1],Math.abs(c1[1]-c2[1])]}
  const g=sh.glow,ga=g?cl((u-g.from)*sh.dur*7)*cl((g.to-u)*sh.dur*7):0;
  if(ga>0){const P=pos[g.id],col=clip.teams[P.a.team].glow;ctx.fillStyle=`rgba(4,9,20,${.66*ga})`;ctx.fillRect(0,0,W,H);
   const vis=scene.children.map(o=>o.visible);scene.children.forEach(o=>{if(!o.isLight&&o!==sun.target&&o!==P.root)o.visible=false});scene.background=null;R.setClearAlpha(0);R.shadowMap.enabled=false;R.render(scene,cam);
@@ -109,10 +111,10 @@ function hud(sh,u,T){
  for(const l of tm.lines)for(const w of l.words)if(T>=w[0]&&T<w[1]+(w===l.words.at(-1)?.09:0)){const hot=w[2].endsWith('!'),k=lerp(1.22,1,out(cl((T-w[0])/.1)));ctx.save();ctx.translate(W/2,1330);ctx.scale(k,k);let f=hot?150:122;ctx.font=`800 ${f}px Kanit`;const mw=ctx.measureText(w[2]).width;if(mw>880)f*=880/mw;ctx.shadowColor='rgba(0,0,0,.6)';ctx.shadowBlur=22;txt(w[2],0,0,f,hot?'#ffd60a':'#fff',{st:'#0a0c10',sw:f*.2});ctx.restore()}}
 function draw(T){
  let sh=shots[0];for(const s of shots)if(T>=s.start)sh=s;const u=cl((T-sh.start)/sh.dur);ctx.setTransform(1,0,0,1,0,0);ctx.globalAlpha=1;ctx.filter='none';
- const slow=sh.type=='board'?board:render3d;slow(sh,u,T);
+ HP={};const ur=sh.time?at(sh.time.map(k=>k),u)[0]:u;({board,space:(s,v,t)=>FX.space(ctx,s,u,t),footage:(s,v)=>FX.footage(ctx,s,u)}[sh.type]||render3d)(sh,ur,T);FX.post(cv,tmp,sh,u,HP);
  const a=T-sh.start,e=sh.end-T,q=sh.i&&a<.12?1-a/.12:(sh.i<shots.length-1&&e<.09?1-e/.09:0);
  if(q>0){tmp.getContext('2d').drawImage(cv,0,0);const d=(sh.i&1?1:-1)*(a<.12?1:-1);ctx.save();for(let i=0;i<12;i++){ctx.globalAlpha=1/(i+1);const o=d*q*(i-6)*52+d*q*260;ctx.drawImage(tmp,o,0);ctx.drawImage(tmp,o+(o>0?-W:W),0)}ctx.restore()}
- const v=ctx.createRadialGradient(W/2,H/2,H*.35,W/2,H/2,H*.68);v.addColorStop(0,'rgba(0,0,0,0)');v.addColorStop(1,'rgba(0,0,0,.42)');ctx.fillStyle=v;ctx.fillRect(0,0,W,H);hud(sh,u,T)}
+ const v=ctx.createRadialGradient(W/2,H/2,H*.35,W/2,H/2,H*.68);v.addColorStop(0,'rgba(0,0,0,0)');v.addColorStop(1,'rgba(0,0,0,.42)');ctx.fillStyle=v;ctx.fillRect(0,0,W,H);FX.overlay(ctx,sh,u,T,HP);hud(sh,u,T)}
 let tmp;
 function mkcard(a){const c=document.createElement('canvas');c.width=400;c.height=520;const g=c.getContext('2d'),T=clip.teams[a.team],P=person(a);scene.add(P.root);P.root.position.set(0,0,20);P.root.rotation.y=Math.PI-.35;pose(P,0,0,null,null,0);const vis=scene.children.map(o=>o.visible);scene.children.forEach(o=>{if(!o.isLight&&o!==P.root)o.visible=false});scene.background=null;R.setClearAlpha(0);sun.position.set(-8,20,36);sun.target.position.set(0,0,20);cam.fov=22;cam.updateProjectionMatrix();cam.position.set(0,1.55,24.3);cam.lookAt(0,1.4,20);R.render(scene,cam);
  g.beginPath();g.moveTo(50,0);g.lineTo(400,0);g.lineTo(400,470);g.lineTo(350,520);g.lineTo(0,520);g.lineTo(0,50);g.closePath();g.fillStyle='#fff';g.fill();g.save();g.beginPath();g.moveTo(56,12);g.lineTo(388,12);g.lineTo(388,464);g.lineTo(344,508);g.lineTo(12,508);g.lineTo(12,56);g.closePath();g.clip();const G=g.createLinearGradient(0,0,0,520);G.addColorStop(0,T.glow);G.addColorStop(1,T.dark||T.ink);g.fillStyle=G;g.fillRect(0,0,400,520);const sw=R.domElement.width,shh=R.domElement.height,ww=sw*.92;g.drawImage(R.domElement,(sw-ww)/2,shh/2-ww*.62,ww,ww*1.15,0,0,400,460);g.fillStyle='#0c0f14';g.fillRect(0,420,400,100);g.fillStyle='#fff';g.font='800 56px Kanit';g.textAlign='center';let f=56;while(g.measureText(a.name).width>350)g.font=`800 ${--f}px Kanit`;g.fillText(a.name,200,485);g.restore();
@@ -123,11 +125,11 @@ window.init=async(c,t)=>{clip=c;tm=t;await Promise.all(['ก','A'].map(s=>docume
  const time=p=>{const l=tm.lines[p[0]];return p[0]==0&&p[1]==0?0:lerp(l.start,l.end,p[1])};
  shots=clip.shots.map((s,i)=>({...s,i,start:time(s.at)}));shots.forEach((s,i)=>{s.end=shots[i+1]?.start??tm.duration;s.dur=s.end-s.start;if(s.use){const b=clip.sets[s.use];s.actors=s.actors||b.actors;s.ball=s.ball||b.ball}s.actors=(s.actors||[]).map(a=>({...clip.cast[a.who||a.id],id:a.id||a.who,...a}))});
  for(const k in clip.cast){const a=clip.cast[k];if(a.name)mkcard({id:k,...a})}
- for(const s of shots)if(s.type!='board')for(const a of s.actors){const P=person(a);P.root.visible=false;scene.add(P.root);players[key(s.i,a)]=P}
- const ev=[];for(const s of shots){if(s.i)ev.push([s.start,'whoosh']);for(const a of s.actors)for(const c of a.acts||[])if(s.type!='board'&&['kick','pass','head','slide'].includes(c[0]))ev.push([s.start+c[1]*s.dur+(c[2]||.7)*.5,'hit']);if(s.big)ev.push([s.start+s.big.t*s.dur,s.big.sfx||'goal']);for(const l of s.labels||[])ev.push([s.start+l.t*s.dur,'pop'])}
+ for(const s of shots)if(!s.type||s.type=='3d')for(const a of s.actors){const P=person(a);P.root.visible=false;scene.add(P.root);players[key(s.i,a)]=P}
+ const ev=[],raw=(s,v)=>{if(!s.time)return v;for(let i=0;i<=400;i++)if(at(s.time,i/400)[0]>=v)return i/400;return 1};for(const s of shots){if(s.sfx)ev.push([s.start,s.sfx]);for(const f of s.fx||[]){const n=f.sfx===undefined?FX.SFX[f.k]:f.sfx;if(n)ev.push([s.start+f.t*s.dur,n])}if(s.i)ev.push([s.start,'whoosh']);for(const a of s.actors)for(const c of a.acts||[])if(s.type!='board'&&['kick','pass','head','slide'].includes(c[0]))ev.push([s.start+raw(s,c[1]+(c[2]||.7)*.5/s.dur)*s.dur,'hit']);if(s.big)ev.push([s.start+s.big.t*s.dur,s.big.sfx||'goal']);for(const l of s.labels||[])ev.push([s.start+l.t*s.dur,'pop'])}
  return{duration:tm.duration,events:ev,shots:shots.map(s=>[s.start,s.end])}};
-window.frame=(T,q=.93)=>{draw(T);return cv.toDataURL('image/jpeg',q)};window.cover=(T,lines)=>{let sh=shots[0];for(const s of shots)if(T>=s.start)sh=s;const q=sh.cover&&at(sh.actors.find(a=>a.id==sh.cover).keys,cl((T-sh.start)/sh.dur));ctx.setTransform(1,0,0,1,0,0);render3d({...sh,cam:sh.cover?[[0,q[0]+.25,1.35,q[1]+3.7,q[0],1.0,q[1],38]]:sh.cam,tags:[],glow:sh.cover?{id:sh.cover,from:-1,to:2}:sh.glow},cl((T-sh.start)/sh.dur),T);
+window.frame=async(T,q=.93)=>{let sh=shots[0];for(const s of shots)if(T>=s.start)sh=s;await FX.load(sh,cl((T-sh.start)/sh.dur));draw(T);return cv.toDataURL('image/jpeg',q)};window.cover=(T,lines)=>{let sh=shots[0];for(const s of shots)if(T>=s.start)sh=s;const q=sh.cover&&at(sh.actors.find(a=>a.id==sh.cover).keys,cl((T-sh.start)/sh.dur));ctx.setTransform(1,0,0,1,0,0);render3d({...sh,cam:sh.cover?[[0,q[0]+.25,1.35,q[1]+3.7,q[0],1.0,q[1],38]]:sh.cam,tags:[],glow:sh.cover?{id:sh.cover,from:-1,to:2}:sh.glow},cl((T-sh.start)/sh.dur),T);
  const g=ctx.createLinearGradient(0,H*.4,0,H);g.addColorStop(0,'rgba(4,9,20,0)');g.addColorStop(.35,'rgba(4,9,20,.8)');g.addColorStop(1,'rgba(4,9,20,.96)');ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
  const fs=lines.map(l=>{ctx.font='800 100px Kanit';return Math.min(clip.lang=='en'?380:310,96000/ctx.measureText(l).width)}),lh=clip.lang=='en'?.9:1.12;let y0=1690-fs.reduce((a,f)=>a+f*lh,0);
  lines.forEach((l,i)=>{const f=fs[i];y0+=f*lh;txt(l,W/2,y0-f*lh/2,f,i==lines.length-1?'#ffd60a':'#fff',{st:'#0a0c10',sw:f*.15})});
- const A=clip.teams[clip.home],B=clip.teams[clip.away],e=shots.at(-1).score,y=130;ctx.fillStyle='#fff';ctx.fillRect(250,y,580,120);ctx.fillStyle=A.shirt;ctx.fillRect(250,y,180,120);ctx.fillStyle=B.shirt;ctx.fillRect(650,y,180,120);txt(clip.home,340,y+64,68,A.ink);txt(clip.away,740,y+64,68,B.ink);txt(e.join('-'),540,y+64,86,'#0c0f14');return cv.toDataURL('image/jpeg',.92)};window.ready=1;
+ const A=clip.teams[clip.home],B=clip.teams[clip.away],e=shots.at(-1).score,y=130;ctx.fillStyle='#fff';ctx.fillRect(250,y,580,120);ctx.fillStyle=A.shirt;ctx.fillRect(250,y,180,120);ctx.fillStyle=B.shirt;ctx.fillRect(650,y,180,120);txt(clip.home,340,y+64,68,A.ink);txt(clip.away,740,y+64,68,B.ink);txt(e.join('-'),540,y+64,86,'#0c0f14');for(const c of sh.coverEmoji||[]){ctx.save();ctx.translate(c[1],c[2]);ctx.rotate(c[4]||0);ctx.font=`${c[3]}px "Noto Color Emoji"`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(c[0],0,0);ctx.restore()}return cv.toDataURL('image/jpeg',.92)};window.ready=1;
